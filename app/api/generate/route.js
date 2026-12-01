@@ -3,7 +3,10 @@ import { isUnlimited, FREE_MODE } from "../../../lib/plans";
 import { callGemini } from "../../../lib/gemini";
 import { parseGeminiResult } from "../../../lib/cvResult";
 
-export const maxDuration = 60;
+// Long careers plus a cover letter can take the model well over a minute,
+// especially when the first model is busy and a fallback has to answer.
+// 300s is the Vercel limit for functions on Fluid compute (all plans).
+export const maxDuration = 300;
 
 const SYSTEM = `You are a professional CV writer helping Kenyan job seekers tailor their applications.
 
@@ -120,7 +123,13 @@ export async function POST(req) {
         // thinking level lib/gemini.js sets keeps reasoning from eating it.
         generationConfig: { maxOutputTokens: 16384, responseMimeType: "application/json" },
       },
-      { validate: (data) => parseGeminiResult(data).error || true }
+      {
+        validate: (data) => parseGeminiResult(data).error || true,
+        // Total model time, leaving room for the database work after; no
+        // single model may take more than 100s of it.
+        timeoutMs: 270_000,
+        attemptTimeoutMs: 100_000,
+      }
     );
 
     if (!res.ok) {
