@@ -45,7 +45,7 @@ export default function GenerationProgress() {
               <Text type="inherit" hasTabularNumbers>{percent}%</Text>
             </Heading>
             <Text color="secondary">
-              Usually 20–40 seconds. Keep this tab open — if anything fails, no credit is used.
+              Usually under a minute — long CVs can take two. Keep this tab open; if anything fails, no credit is used.
             </Text>
           </VStack>
           <StopwatchIllustration size={150} hideOnPhones float />
