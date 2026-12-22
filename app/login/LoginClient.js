@@ -1,14 +1,10 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Center } from "@astryxdesign/core/Center";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { Grid } from "@astryxdesign/core/Grid";
-import { List, ListItem } from "@astryxdesign/core/List";
-import Tile from "../../components/brand/Tile";
+import AuthSplit from "../../components/brand/AuthSplit";
 import Accent from "../../components/brand/Accent";
 import { WaveIllustration } from "../../components/brand/Illustration";
-import { VStack, HStack, StackItem } from "@astryxdesign/core/Stack";
+import { VStack, HStack } from "@astryxdesign/core/Stack";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Card } from "@astryxdesign/core/Card";
 import { Button } from "@astryxdesign/core/Button";
@@ -18,7 +14,6 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Divider } from "@astryxdesign/core/Divider";
 import { Link } from "@astryxdesign/core/Link";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
-import { Token } from "@astryxdesign/core/Token";
 import { Icon } from "@astryxdesign/core/Icon";
 import Turnstile from "../../components/Turnstile";
 import { BrandMark, MailIcon } from "../../lib/icons";
@@ -77,7 +72,7 @@ export default function LoginClient() {
   const [rememberMe, setRememberMe] = useState(false);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("mode") === "signup") setMode("signup");
+    if (["signup", "forgot"].includes(params.get("mode"))) setMode(params.get("mode"));
   }, []);
 
   // Load remember me preference from localStorage
@@ -305,179 +300,150 @@ export default function LoginClient() {
   }[mode];
 
   return (
-    <Layout
-      height="auto"
-      contentWidth={1120}
-      content={
-        <LayoutContent padding={6} isScrollable={false}>
-          <Grid columns={{ minWidth: 380 }} gap={8} align="stretch">
-            <Tile tone="kijani" padding={10} className="hide-on-phones">
-              <VStack gap={6} height="100%">
-                <HStack gap={2} align="center">
-                  <BrandMark size={36} />
-                  <Text weight="semibold" size="lg">TumaCV</Text>
-                </HStack>
-                <Heading level={2} type="display-1" textWrap="balance">
-                  Your next job starts <Accent>here.</Accent>
-                </Heading>
-                <List density="compact">
-                  {[
-                    `${FREE_SIGNUP_CREDITS} free applications — no card`,
-                    "Live jobs, one tap to a tailored CV",
-                    "Eight print-ready CV designs",
-                    "Pay with M-Pesa or Airtel Money",
-                  ].map((line) => (
-                    <ListItem key={line} label={line} startContent={<Icon icon="check" />} />
-                  ))}
-                </List>
-                <StackItem size="fill" />
-                <HStack justify="end">
-                  <WaveIllustration size={200} float />
-                </HStack>
-              </VStack>
-            </Tile>
-    <Center paddingBlock={6}>
-      <VStack gap={5} width="100%" maxWidth={440}>
-        <VStack gap={2} hAlign="center">
-          <BrandMark size={40} />
-          {mode === "signup" && <Token label="Step 1 of 2" size="sm" color="green" />}
-          <Heading level={1} type="display-3" justify="center">{title}</Heading>
-          <Text color="secondary" justify="center" textWrap="balance">{subtitle}</Text>
-        </VStack>
-
-        <Card padding={6} elevation="low">
-          <VStack
-            as="form"
-            gap={4}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (canSubmit && !busy) submit();
-            }}
-          >
-            {mode !== "forgot" && (
-              <>
-                {GOOGLE_ENABLED && (
-                  <Button
-                    label={oauthBusy ? "Opening Google…" : "Continue with Google"}
-                    icon={<GoogleMark />}
-                    width="100%"
-                    size="lg"
-                    isDisabled={busy || oauthBusy}
-                    onClick={signInWithGoogle}
-                  />
-                )}
-                {mode !== "magic" && (
-                  <Button
-                    label="Email me a sign-in link"
-                    icon={<Icon icon={MailIcon} />}
-                    width="100%"
-                    size="lg"
-                    isDisabled={busy || oauthBusy}
-                    onClick={() => switchMode("magic")}
-                  />
-                )}
-                {usesPassword && <Divider label="or use a password" />}
-              </>
-            )}
-
-            <TextInput type="email" label="Email" placeholder="you@example.com" value={email} onChange={setEmail} hasAutoFocus />
-
-            {usesPassword && (
-              <TextInput
-                type="password"
-                label="Password"
-                placeholder="At least 6 characters"
-                value={password}
-                onChange={setPassword}
-              />
-            )}
-
-            {mode === "signup" && password.length > 0 && (
-              <ProgressBar
-                label={`Password strength: ${strengthInfo.label}`}
-                hasValueLabel={false}
-                value={strengthInfo.score}
-                max={5}
-                variant={strengthVariant}
-              />
-            )}
-
-            {mode === "signup" && (
-              <TextInput
-                type="password"
-                label="Confirm password"
-                placeholder="Type it again"
-                value={confirm}
-                onChange={setConfirm}
-                status={confirm.length > 0 && password !== confirm ? { type: "error", message: "Passwords don't match yet." } : undefined}
-              />
-            )}
-
-            {mode === "signin" && (
-              <HStack justify="between" align="center" wrap="wrap" gap={2}>
-                <CheckboxInput label="Remember me" size="sm" value={rememberMe} onChange={setRememberMe} />
-                <Button label="Forgot password?" variant="ghost" size="sm" onClick={() => switchMode("forgot")} />
-              </HStack>
-            )}
-
-            {mode === "signup" && (
-              <CheckboxInput
-                label="I agree to the Privacy Policy and Terms of Use (linked below)"
-                value={agreed}
-                onChange={setAgreed}
-              />
-            )}
-
-            {err && <Banner status="error" title={err} />}
-            {msg && <Banner status="success" title={msg} />}
-            {pendingConfirm && (
-              <HStack gap={2} align="center" wrap="wrap">
-                <Text type="supporting" color="secondary">Didn't get the email?</Text>
-                <Button
-                  label="Resend confirmation"
-                  size="sm"
-                  variant="ghost"
-                  isLoading={resendBusy}
-                  onClick={resendConfirmation}
-                />
-                {resendMsg && <Text type="supporting" color="secondary">{resendMsg}</Text>}
-              </HStack>
-            )}
-
-            <Turnstile ref={turnstileRef} onToken={setCaptchaToken} />
-
-            <Button type="submit" label={busy ? "One moment…" : submitLabel} variant="primary" size="lg" width="100%" isLoading={busy} isDisabled={!canSubmit} />
-
-            {mode !== "forgot" && (
-              <Text color="secondary" justify="center">
-                By continuing you agree to our <Link href="/privacy">Privacy Policy</Link> and <Link href="/terms">Terms of Use</Link>.
-              </Text>
-            )}
-          </VStack>
-        </Card>
-
-        <HStack justify="center" gap={1} align="center">
-          {mode === "signin" && (
-            <>
-              <Text color="secondary">New here?</Text>
-              <Button label="Create an account" variant="ghost" size="sm" onClick={() => switchMode("signup")} />
-            </>
-          )}
-          {mode === "signup" && (
-            <>
-              <Text color="secondary">Already have an account?</Text>
-              <Button label="Sign in" variant="ghost" size="sm" onClick={() => switchMode("signin")} />
-            </>
-          )}
-          {(mode === "forgot" || mode === "magic") && (
-            <Button label="← Back to sign in" variant="ghost" size="sm" onClick={() => switchMode("signin")} />
-          )}
-        </HStack>
+    <AuthSplit
+      headline={<>Your next job starts <Accent>here.</Accent></>}
+      points={[
+        `${FREE_SIGNUP_CREDITS} free applications — no card`,
+        "Live jobs, one tap to a tailored CV",
+        "Eight print-ready CV designs",
+        "Pay with M-Pesa or Airtel Money",
+      ]}
+      illustration={<WaveIllustration size={200} float />}
+    >
+      <VStack gap={2} hAlign="center">
+        <BrandMark size={40} />
+        <Heading level={1} type="display-3" justify="center">{title}</Heading>
+        <Text color="secondary" justify="center" textWrap="balance">{subtitle}</Text>
       </VStack>
-    </Center>
-          </Grid>
-        </LayoutContent>
-      }
-    />
+
+      <Card padding={6} elevation="low">
+        <VStack
+          as="form"
+          gap={4}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canSubmit && !busy) submit();
+          }}
+        >
+          {mode !== "forgot" && (
+            <>
+              {GOOGLE_ENABLED && (
+                <Button
+                  label={oauthBusy ? "Opening Google…" : "Continue with Google"}
+                  icon={<GoogleMark />}
+                  width="100%"
+                  size="lg"
+                  isDisabled={busy || oauthBusy}
+                  onClick={signInWithGoogle}
+                />
+              )}
+              {mode !== "magic" && (
+                <Button
+                  label="Email me a sign-in link"
+                  icon={<Icon icon={MailIcon} />}
+                  width="100%"
+                  size="lg"
+                  isDisabled={busy || oauthBusy}
+                  onClick={() => switchMode("magic")}
+                />
+              )}
+              {usesPassword && <Divider label="or use a password" />}
+            </>
+          )}
+
+          <TextInput type="email" label="Email" placeholder="you@example.com" value={email} onChange={setEmail} hasAutoFocus />
+
+          {usesPassword && (
+            <TextInput
+              type="password"
+              label="Password"
+              placeholder="At least 6 characters"
+              value={password}
+              onChange={setPassword}
+            />
+          )}
+
+          {mode === "signup" && password.length > 0 && (
+            <ProgressBar
+              label={`Password strength: ${strengthInfo.label}`}
+              hasValueLabel={false}
+              value={strengthInfo.score}
+              max={5}
+              variant={strengthVariant}
+            />
+          )}
+
+          {mode === "signup" && (
+            <TextInput
+              type="password"
+              label="Confirm password"
+              placeholder="Type it again"
+              value={confirm}
+              onChange={setConfirm}
+              status={confirm.length > 0 && password !== confirm ? { type: "error", message: "Passwords don't match yet." } : undefined}
+            />
+          )}
+
+          {mode === "signin" && (
+            <HStack justify="between" align="center" wrap="wrap" gap={2}>
+              <CheckboxInput label="Remember me" size="sm" value={rememberMe} onChange={setRememberMe} />
+              <Button label="Forgot password?" variant="ghost" size="sm" onClick={() => switchMode("forgot")} />
+            </HStack>
+          )}
+
+          {mode === "signup" && (
+            <CheckboxInput
+              label="I agree to the Privacy Policy and Terms of Use (linked below)"
+              value={agreed}
+              onChange={setAgreed}
+            />
+          )}
+
+          {err && <Banner status="error" title={err} />}
+          {msg && <Banner status="success" title={msg} />}
+          {pendingConfirm && (
+            <HStack gap={2} align="center" wrap="wrap">
+              <Text type="supporting" color="secondary">Didn't get the email?</Text>
+              <Button
+                label="Resend confirmation"
+                size="sm"
+                variant="ghost"
+                isLoading={resendBusy}
+                onClick={resendConfirmation}
+              />
+              {resendMsg && <Text type="supporting" color="secondary">{resendMsg}</Text>}
+            </HStack>
+          )}
+
+          <Turnstile ref={turnstileRef} onToken={setCaptchaToken} />
+
+          <Button type="submit" label={busy ? "One moment…" : submitLabel} variant="primary" size="lg" width="100%" isLoading={busy} isDisabled={!canSubmit} />
+
+          {mode !== "forgot" && (
+            <Text color="secondary" justify="center">
+              By continuing you agree to our <Link href="/privacy">Privacy Policy</Link> and <Link href="/terms">Terms of Use</Link>.
+            </Text>
+          )}
+        </VStack>
+      </Card>
+
+      <HStack justify="center" gap={1} align="center">
+        {mode === "signin" && (
+          <>
+            <Text color="secondary">New here?</Text>
+            <Button label="Create an account" variant="ghost" size="sm" onClick={() => switchMode("signup")} />
+          </>
+        )}
+        {mode === "signup" && (
+          <>
+            <Text color="secondary">Already have an account?</Text>
+            <Button label="Sign in" variant="ghost" size="sm" onClick={() => switchMode("signin")} />
+          </>
+        )}
+        {(mode === "forgot" || mode === "magic") && (
+          <Button label="← Back to sign in" variant="ghost" size="sm" onClick={() => switchMode("signin")} />
+        )}
+      </HStack>
+    </AuthSplit>
   );
 }

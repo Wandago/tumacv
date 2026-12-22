@@ -181,7 +181,7 @@ export default function Builder({
                   {profileWasSaved && profileOk && (
                     <Banner status="success" title="We kept your CV from last time" description="Check it's still up to date, then continue." />
                   )}
-                  <Grid columns={{ minWidth: 240 }} gap={4}>
+                  <Grid columns={{ minWidth: 240, repeat: "fit" }} gap={4}>
                     <FileInput
                       label="LinkedIn or CV PDF"
                       accept="application/pdf"

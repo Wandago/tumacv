@@ -36,7 +36,7 @@
   }
 
   /* Display headlines sit tighter than body text — on Kijani Pop pages only,
-     not inside the classic dashboard/admin theme. */
+     not inside the classic admin theme. */
   @scope ([data-astryx-theme="tumacv"]) to ([data-astryx-theme="tumacv-classic"]) {
     h1, h2 { letter-spacing: -0.022em; }
   }

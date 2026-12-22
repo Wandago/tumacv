@@ -124,7 +124,7 @@ export function PaperPlaneIllustration(props) {
       <path
         d="M22 160 C 60 150, 50 104, 84 112 S 110 150, 96 128"
         fill="none"
-        stroke={P.ink}
+        stroke={P.coral}
         strokeWidth="4"
         strokeDasharray="2 10"
         strokeLinecap="round"
@@ -197,7 +197,7 @@ export function TrophyIllustration(props) {
       <path d="M56 40 h76 v30 a40 44 0 0 1 -76 0 Z" fill={P.yellow} />
       <rect x="90" y="112" width="20" height="30" fill={P.yellowDeep} />
       <rect x="66" y="140" width="68" height="16" rx="5" fill={P.ink} />
-      <rect x="58" y="154" width="84" height="20" rx="6" fill={P.purple} />
+      <rect x="58" y="154" width="84" height="20" rx="6" fill={P.coral}/>
       <path d="M100 56 l5 11 12 1 -9 8 3 12 -11 -6 -11 6 3 -12 -9 -8 12 -1 Z" fill={P.paper} />
       <Sparkle x={30} y={120} r={10} />
       <Sparkle x={172} y={110} r={12} />
@@ -276,6 +276,28 @@ export function WaveIllustration(props) {
       <rect x="163" y="66" width="16" height="28" rx="3" fill={P.lime} transform="rotate(14 171 81)" />
       <Sparkle x={30} y={52} r={10} fill={P.yellow} />
       <Sparkle x={150} y={30} r={7} />
+    </Svg>
+  );
+}
+
+/** A new password: a padlock with its key. */
+export function LockIllustration(props) {
+  return (
+    <Svg {...props}>
+      <Ground />
+      <path d="M66 96 V70 a34 34 0 0 1 68 0 V96" fill="none" stroke={P.ink} strokeWidth="14" />
+      <rect x="48" y="92" width="104" height="86" rx="18" fill={P.yellowDeep} />
+      <rect x="48" y="88" width="104" height="84" rx="18" fill={P.yellow} />
+      <circle cx="100" cy="122" r="11" fill={P.ink} />
+      <path d="M95 126 h10 l4 24 h-18 Z" fill={P.ink} />
+      <g transform="rotate(-24 160 128)">
+        <circle cx="160" cy="104" r="16" fill="none" stroke={P.coral} strokeWidth="9" />
+        <rect x="155.5" y="119" width="9" height="46" rx="4" fill={P.coral} />
+        <rect x="163" y="146" width="13" height="8" rx="3" fill={P.coral} />
+        <rect x="163" y="158" width="9" height="7" rx="3" fill={P.coral} />
+      </g>
+      <Sparkle x={36} y={62} r={10} />
+      <Sparkle x={164} y={52} r={7} />
     </Svg>
   );
 }

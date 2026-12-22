@@ -2,46 +2,69 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack, HStack } from "@astryxdesign/core/Stack";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Stack";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Grid } from "@astryxdesign/core/Grid";
-import { Card } from "@astryxdesign/core/Card";
 import { Button } from "@astryxdesign/core/Button";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Center } from "@astryxdesign/core/Center";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Link } from "@astryxdesign/core/Link";
 import { supabaseBrowser } from "../../lib/supabaseClient";
 import { FREE_MODE, isUnlimited } from "../../lib/plans";
 import { gamificationStats, streakState, nextBadge } from "../../lib/gamification";
+import { DEFAULT_TEMPLATE, resolveTemplate } from "../../lib/templates";
+import { statusOf } from "../../lib/applicationStatus";
 import { clearLegacySharedDraft } from "../../lib/storage";
 import CountUp from "../../components/CountUp";
-import TrendChart from "../../components/TrendChart";
-import OverviewCard from "../../components/OverviewCard";
+import Tile from "../../components/brand/Tile";
+import Accent from "../../components/brand/Accent";
+import WeekDots from "../../components/brand/WeekDots";
+import { PaperPlaneIllustration, TrophyIllustration } from "../../components/brand/Illustration";
 import TalentHubCard from "../../components/TalentHubCard";
 import ReferralCard from "../../components/ReferralCard";
 import InAppMarketingBanner from "../../components/InAppMarketingBanner";
-import ResultView from "../../components/home/ResultView";
+import ResultScreen from "../../components/result/ResultScreen";
 import ApplicationsCard from "../../components/dashboard/ApplicationsCard";
+import JobsForYou from "../../components/dashboard/JobsForYou";
 import BadgesCard from "../../components/dashboard/BadgesCard";
 import TopUpCard from "../../components/dashboard/TopUpCard";
-import { FlameIcon, LogOutIcon, PlusIcon, SettingsIcon, SparklesIcon, WalletIcon } from "../../lib/icons";
+import useOneTapApply from "../../components/jobs/useOneTapApply";
+import { ApplyScreen, ApplyDialogs } from "../../components/jobs/ApplyFlow";
+import { BriefcaseIcon, LogOutIcon, PlusIcon, SettingsIcon } from "../../lib/icons";
 
-function StatCard({ label, value, caption, icon, variant }) {
+// One number worth a glance, with what it means and, where there is one,
+// what to do about it.
+function StatTile({ tone, label, value, caption, className, children }) {
   return (
-    <Card padding={5} variant={variant}>
-      <VStack gap={1}>
-        <HStack gap={2} align="center">
-          {icon && <Icon icon={icon} color="accent" size="sm" />}
-          <Text type="supporting" color="secondary" weight="medium">{label}</Text>
-        </HStack>
-        <Heading level={3} type="display-2">{value}</Heading>
-        {caption && <Text type="supporting" color="secondary">{caption}</Text>}
+    <Tile tone={tone} padding={6} className={className}>
+      <VStack gap={4} height="100%">
+        <VStack gap={0}>
+          <Text weight="semibold" color="secondary">{label}</Text>
+          <Heading level={2} type="display-1">{value}</Heading>
+          <Text color="secondary">{caption}</Text>
+        </VStack>
+        <StackItem size="fill" />
+        {children}
       </VStack>
-    </Card>
+    </Tile>
   );
+}
+
+// "3 tailored this week. 2 sent, 1 at interview."
+function summaryLine(history, weekCount) {
+  if (!history.length) return "Paste a job or pick one from the live list, and your first tailored CV is about a minute away.";
+  const at = (v) => history.filter((h) => statusOf(h).value === v).length;
+  const stages = [
+    at("applied") && `${at("applied")} sent`,
+    at("interview") && `${at("interview")} at interview`,
+    at("offer") && `${at("offer")} ${at("offer") === 1 ? "offer" : "offers"}`,
+  ].filter(Boolean);
+  const week = weekCount ? `${weekCount} tailored this week.` : `${history.length} tailored so far.`;
+  return stages.length ? `${week} ${stages.join(", ")}.` : week;
 }
 
 export default function Dashboard() {
@@ -50,11 +73,12 @@ export default function Dashboard() {
   const [profile, setProfile] = useState(null);
   const [history, setHistory] = useState(null);
   const [viewing, setViewing] = useState(null);
-  const [viewTemplate, setViewTemplate] = useState("modern");
+  const [viewTemplate, setViewTemplate] = useState(DEFAULT_TEMPLATE);
   const [paidBanner, setPaidBanner] = useState(false);
   const [insight, setInsight] = useState(null);
   const [insightLoading, setInsightLoading] = useState(false);
   const [hiredBusy, setHiredBusy] = useState(false);
+  const flow = useOneTapApply(user || null);
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.search.includes("paid=1")) {
@@ -113,6 +137,10 @@ export default function Dashboard() {
     setHiredBusy(false);
   }
 
+  function toTopUp() {
+    document.getElementById("top-up")?.scrollIntoView({ behavior: "smooth" });
+  }
+
   async function signOut() {
     clearLegacySharedDraft();
     await supabaseBrowser().auth.signOut();
@@ -127,14 +155,28 @@ export default function Dashboard() {
     );
   }
 
+  // Coming back from an application: its status, wording or design may have
+  // changed, and a new one may have been added.
+  function backToDashboard() {
+    setViewing(null);
+    flow.reset();
+    loadData(user);
+    window.scrollTo({ top: 0 });
+  }
+
+  if (flow.state.phase === "generating" || flow.state.phase === "done") {
+    return <ApplyScreen flow={flow} onBack={backToDashboard} backLabel="Back to dashboard" />;
+  }
+
   if (viewing) {
     return (
-      <ResultView
-        result={{ ...viewing.result, jobTitle: viewing.job_title || viewing.result?.jobTitle }}
+      <ResultScreen
+        key={viewing.id}
+        result={{ ...viewing.result, id: viewing.id, jobTitle: viewing.job_title || viewing.result?.jobTitle }}
         template={viewTemplate}
         setTemplate={setViewTemplate}
         backLabel="Back to dashboard"
-        onBack={() => setViewing(null)}
+        onBack={backToDashboard}
         isFresh={false}
       />
     );
@@ -147,155 +189,151 @@ export default function Dashboard() {
   const upcoming = nextBadge(gStats);
   const firstName = (profile?.full_name || history[0]?.result?.cv?.name || "").split(" ")[0];
 
-  // Which CV templates this user leans on — the donut breakdown.
-  const templateSegments = Object.entries(
-    history.reduce((acc, h) => {
-      const t = h.template || "modern";
-      acc[t] = (acc[t] || 0) + 1;
-      return acc;
-    }, {})
-  )
-    .map(([label, value]) => ({ label, value }))
-    .sort((a, b) => b.value - a.value);
-
-  // Applications per day over the last 30 days, for the sparkline.
-  const activitySeries = Array.from({ length: 30 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (29 - i));
+  // Which of the last seven days had an application, oldest first. Days are
+  // UTC, the same as the streak itself (app/api/generate).
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Date.now() - (6 - i) * 86400000);
     const key = d.toISOString().slice(0, 10);
-    return { date: key, value: history.filter((h) => h.created_at?.slice(0, 10) === key).length };
+    return { letter: "SMTWTFS"[d.getUTCDay()], isOn: history.some((h) => h.created_at?.slice(0, 10) === key) };
   });
+  const activeDays = week.filter((d) => d.isOn).length;
 
   const outOfCredits = !FREE_MODE && !unlimited && profile?.credits === 0;
+
+  const hired = !!profile?.hired;
+  const newApplication = () => router.push("/");
 
   return (
     <Layout
       height="auto"
-      contentWidth={1120}
+      contentWidth={1180}
       content={
         <LayoutContent padding={6} isScrollable={false}>
-          <VStack gap={6}>
-            <HStack justify="between" align="center" gap={3} wrap="wrap">
-              <VStack gap={1}>
-                <Heading level={1}>{firstName ? `Hi, ${firstName}` : "Your dashboard"}</Heading>
-                <Text color="secondary">Your applications, credits and progress in one place.</Text>
-              </VStack>
-              <HStack gap={2} wrap="wrap">
-                <Button label="Edit profile" variant="ghost" icon={<Icon icon={SettingsIcon} />} onClick={() => router.push("/onboarding")} />
-                <Button label="Sign out" variant="ghost" icon={<Icon icon={LogOutIcon} />} onClick={signOut} />
-                <Button label="New application" variant="primary" icon={<Icon icon={PlusIcon} />} onClick={() => router.push("/")} />
-              </HStack>
-            </HStack>
-
-            <InAppMarketingBanner />
-            {paidBanner && (
-              <Banner status="success" title="Payment received" description="Your balance updates within a minute of M-Pesa or card confirmation." isDismissable onDismiss={() => setPaidBanner(false)} />
-            )}
-            {outOfCredits && (
-              <Banner
-                status="warning"
-                title="You're out of applications"
-                description="Top up below to keep tailoring your CV — everything you've made is saved."
-              />
-            )}
-            {streak.status === "at-risk" && (
-              <Banner
-                status="warning"
-                title={`Your ${streak.streak}-day streak ends tonight`}
-                description="Generate one application today to keep it going."
-                endContent={<Button size="sm" label="Apply now" onClick={() => router.push("/")} />}
-              />
-            )}
-            {profile?.hired ? (
-              <Banner
-                status="success"
-                title="🎉 Congratulations on landing the job!"
-                description="Come back any time you need TumaCV again."
-                endContent={<Button size="sm" variant="ghost" label="Not hired anymore? Undo" isLoading={hiredBusy} onClick={() => toggleHired(false)} />}
-              />
-            ) : (
-              history.length > 0 && (
+          <VStack gap={10}>
+            <VStack gap={4}>
+              <InAppMarketingBanner />
+              {paidBanner && (
+                <Banner status="success" title="Payment received" description="Your balance updates within a minute of M-Pesa or card confirmation." isDismissable onDismiss={() => setPaidBanner(false)} />
+              )}
+              {outOfCredits && (
                 <Banner
-                  status="info"
-                  title="Got the job?"
-                  description="Tell us and we'll celebrate with you — it also unlocks the “Hired!” badge."
-                  endContent={<Button size="sm" label="🎉 I got hired" isLoading={hiredBusy} onClick={() => toggleHired(true)} />}
+                  status="warning"
+                  title="You're out of applications"
+                  description="Top up to keep tailoring. Everything you've made is saved."
+                  endContent={<Button size="sm" label="Top up" onClick={toTopUp} />}
                 />
-              )
-            )}
+              )}
 
-            <Grid columns={{ minWidth: 220 }} gap={4}>
-              <StatCard
-                label="Balance"
-                icon={WalletIcon}
-                variant="green"
-                value={FREE_MODE || unlimited ? "∞" : profile?.credits != null ? <CountUp value={profile.credits} /> : "…"}
-                caption={
-                  FREE_MODE
-                    ? "Free during beta"
-                    : unlimited
-                    ? `Unlimited until ${new Date(profile.plan_expires).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}`
-                    : "applications remaining"
-                }
-              />
-              <StatCard
-                label="Streak"
-                icon={FlameIcon}
-                value={streak.streak > 0 ? <CountUp value={streak.streak} /> : "—"}
-                caption={
-                  (streak.status === "at-risk"
-                    ? `day${streak.streak === 1 ? "" : "s"} in a row — ends tonight`
-                    : streak.status === "safe"
-                    ? `day${streak.streak === 1 ? "" : "s"} in a row`
-                    : streak.status === "lapsed"
-                    ? `${streak.lost}-day streak ended — start a new one`
-                    : "Start a streak today") + (gStats.longestStreak > 0 ? ` · best ${gStats.longestStreak}` : "")
-                }
-              />
-              <StatCard label="Applications" icon={SparklesIcon} value={<CountUp value={history.length} />} caption={`${weekCount} this week`} />
-              <StatCard
-                label="Average match"
-                value={gStats.averageScore !== null ? `${gStats.averageScore}%` : "—"}
-                caption={gStats.bestScore !== null && gStats.bestScore !== undefined ? `best ${gStats.bestScore}%` : "Generate one to see it"}
-              />
-            </Grid>
+              <Tile tone={hired ? "kijani" : "forest"} padding={8}>
+                <HStack gap={6} align="center">
+                  <StackItem size="fill">
+                    <VStack gap={5}>
+                      <VStack gap={2}>
+                        <Heading level={1} type="display-1" textWrap="balance">
+                          {hired ? (
+                            <>You got the <Accent>job{firstName ? `, ${firstName}` : ""}!</Accent></>
+                          ) : firstName ? (
+                            <>Hi, <Accent>{firstName}</Accent></>
+                          ) : (
+                            <>{history.length ? "Welcome " : "Let's get "}<Accent>{history.length ? "back" : "started"}</Accent></>
+                          )}
+                        </Heading>
+                        <Text type="large" color="secondary" textWrap="pretty">
+                          {hired ? "Congratulations. Everything you made is saved here for the next move." : summaryLine(history, weekCount)}
+                        </Text>
+                      </VStack>
+                      <HStack gap={2} wrap="wrap">
+                        <Button label="New application" variant="primary" size="lg" icon={<Icon icon={PlusIcon} />} onClick={newApplication} />
+                        <Button label="Browse jobs" size="lg" icon={<Icon icon={BriefcaseIcon} />} href="/jobs" />
+                      </HStack>
+                      <HStack gap={1} wrap="wrap">
+                        <Button label="Edit profile" variant="ghost" size="sm" icon={<Icon icon={SettingsIcon} />} onClick={() => router.push("/onboarding")} />
+                        {hired && <Button label="Still looking? Undo" variant="ghost" size="sm" isLoading={hiredBusy} onClick={() => toggleHired(false)} />}
+                        <Button label="Sign out" variant="ghost" size="sm" icon={<Icon icon={LogOutIcon} />} onClick={signOut} />
+                      </HStack>
+                    </VStack>
+                  </StackItem>
+                  {hired ? <TrophyIllustration size={210} hideOnPhones float /> : <PaperPlaneIllustration size={210} hideOnPhones float />}
+                </HStack>
+              </Tile>
 
-            <ApplicationsCard history={history} onOpen={(h) => { setViewing(h); setViewTemplate(h.template || "modern"); window.scrollTo({ top: 0 }); }} onNew={() => router.push("/")} />
-
-            <Grid columns={{ minWidth: 420 }} gap={4}>
-              <OverviewCard
-                title="Styles you use"
-                segments={templateSegments}
-                centerValue={history.length}
-                centerLabel="total"
-                empty="Generate your first CV and this fills in."
-                stats={[
-                  { label: "this week", value: weekCount },
-                  { label: "templates used", value: templateSegments.length },
-                  { label: "day streak", value: streak.streak },
-                ]}
-              />
-              <TrendChart title="Activity, last 30 days" series={activitySeries} />
-            </Grid>
-
-            <Card padding={5} variant="muted">
-              <VStack gap={2}>
-                <Text weight="semibold">
-                  💡 {profile?.industry
-                    ? `Tip for ${profile.industry}, ${new Date().toLocaleDateString("en-KE", { day: "numeric", month: "short" })}`
-                    : "Want a daily job-hunting tip?"}
-                </Text>
-                {!profile?.industry ? (
-                  <Text color="secondary">
-                    <Link href="/onboarding">Tell us your industry</Link> to unlock a daily tip made for your field.
-                  </Text>
-                ) : insightLoading ? (
-                  <Skeleton height={40} />
-                ) : (
-                  <Text>{insight || "Check back after your next generation for a fresh tip."}</Text>
+              <Grid columns={{ minWidth: 150, repeat: "fit" }} gap={4}>
+                <StatTile
+                  tone="lime"
+                  label="Balance"
+                  value={FREE_MODE || unlimited ? "∞" : profile?.credits != null ? <CountUp value={profile.credits} /> : "…"}
+                  caption={
+                    FREE_MODE
+                      ? "free during beta"
+                      : unlimited
+                      ? `unlimited until ${new Date(profile.plan_expires).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}`
+                      : `${profile?.credits === 1 ? "application" : "applications"} left`
+                  }
+                >
+                  {!FREE_MODE && !unlimited && (
+                    <HStack><Button label="Top up" size="sm" variant="primary" onClick={toTopUp} /></HStack>
+                  )}
+                </StatTile>
+                {history.length > 0 && (
+                  <StatTile
+                    tone="sunshine"
+                    label="Streak"
+                    value={streak.streak > 0 ? <CountUp value={streak.streak} /> : "0"}
+                    caption={
+                      streak.status === "at-risk"
+                        ? `${streak.streak === 1 ? "day" : "days"}. Apply today to keep it`
+                        : streak.status === "safe"
+                        ? `${streak.streak === 1 ? "day" : "days"} in a row, best is ${gStats.longestStreak}`
+                        : gStats.longestStreak > 0
+                        ? `days. Your best is ${gStats.longestStreak}`
+                        : "days in a row"
+                    }
+                  >
+                    <WeekDots className="hide-on-phones" days={week} label={`Applications on ${activeDays} of the last 7 days`} />
+                  </StatTile>
                 )}
-              </VStack>
-            </Card>
+                {gStats.averageScore !== null && (
+                  <StatTile tone="mint" className="hide-on-phones" label="Average match" value={`${gStats.averageScore}%`} caption={`your best is ${gStats.bestScore}%`}>
+                    <ProgressBar label="Average match" isLabelHidden value={gStats.averageScore} />
+                  </StatTile>
+                )}
+              </Grid>
+            </VStack>
+
+            <ApplicationsCard
+              history={history}
+              onOpen={(h) => {
+                setViewing(h);
+                setViewTemplate(resolveTemplate(h.template));
+                window.scrollTo({ top: 0 });
+              }}
+              onNew={newApplication}
+              hired={hired}
+              hiredBusy={hiredBusy}
+              onHired={() => {
+                toggleHired(true);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
+
+            {!hired && <JobsForYou history={history} profile={profile} onApply={flow.begin} />}
+
+            {!hired && (
+              <Tile tone="cream" padding={6}>
+                <VStack gap={1}>
+                  <Text weight="semibold" color="secondary">{profile?.industry ? `Today's tip for ${profile.industry}` : "A daily tip for your field"}</Text>
+                  {!profile?.industry ? (
+                    <Text type="large">
+                      <Link href="/onboarding">Tell us your industry</Link> and get a short job-hunting tip here every day.
+                    </Text>
+                  ) : insightLoading ? (
+                    <Skeleton height={40} />
+                  ) : (
+                    <Text type="large" textWrap="pretty">{insight || "Check back tomorrow for a fresh one."}</Text>
+                  )}
+                </VStack>
+              </Tile>
+            )}
 
             {!FREE_MODE && (
               <TopUpCard user={user} onPaymentStarted={() => setPaidBanner(true)} onCreditsChanged={() => loadData(user)} />
@@ -303,11 +341,12 @@ export default function Dashboard() {
 
             <BadgesCard stats={gStats} upcoming={upcoming} />
 
-            <Grid columns={{ minWidth: 360 }} gap={4} align="start">
+            <Grid columns={{ minWidth: 340, max: 2 }} gap={4} align="start">
               <TalentHubCard user={user} profile={profile} latestGeneration={history[0]} />
               <ReferralCard user={user} />
             </Grid>
           </VStack>
+          <ApplyDialogs flow={flow} user={user} />
         </LayoutContent>
       }
     />

@@ -1,20 +1,22 @@
 "use client";
 import { useState } from "react";
-import { Card } from "@astryxdesign/core/Card";
+import { Token } from "@astryxdesign/core/Token";
 import { VStack, HStack, StackItem } from "@astryxdesign/core/Stack";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Grid } from "@astryxdesign/core/Grid";
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { Button } from "@astryxdesign/core/Button";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Divider } from "@astryxdesign/core/Divider";
-import { Spinner } from "@astryxdesign/core/Spinner";
+import Tile from "../brand/Tile";
 import GlobalPayHelp from "../GlobalPayHelp";
 import { supabaseBrowser } from "../../lib/supabaseClient";
 import { PLANS, MPESA_ENABLED, PADDLE_ENABLED, DARAJA_ENABLED, FREE_SIGNUP_CREDITS, toUsd } from "../../lib/plans";
 import { openPaddleCheckout, paddlePriceIdFor } from "../../lib/paddle";
+
+// Same tones as the pricing page.
+const PLAN_TONES = { basic: "lime", plus: "kijani", pro: "forest" };
 
 async function authHeaders() {
   const { data: sess } = await supabaseBrowser().auth.getSession();
@@ -107,79 +109,80 @@ export default function TopUpCard({ user, onPaymentStarted, onCreditsChanged }) 
   const paymentsLive = MPESA_ENABLED || PADDLE_ENABLED;
 
   return (
-    <Card padding={5}>
-      <VStack gap={4}>
-        <VStack gap={1}>
-          <Heading level={3}>Top up</Heading>
-          <Text color="secondary">
-            {MPESA_ENABLED
-              ? "One-off top-ups with M-Pesa or Airtel Money. Nothing renews."
-              : PADDLE_ENABLED
-              ? "Pay by Visa/Mastercard. M-Pesa and Airtel Money are coming back soon."
-              : `Paid plans are launching very soon — we're finishing M-Pesa payment approval. Your ${FREE_SIGNUP_CREDITS} free applications still work in the meantime.`}
-          </Text>
-        </VStack>
+    <VStack gap={5} id="top-up">
+      <VStack gap={0}>
+        <Heading level={2} type="display-3">Top up</Heading>
+        <Text color="secondary">
+          {MPESA_ENABLED
+            ? "Pay once with M-Pesa or Airtel Money. Nothing renews and nothing expires."
+            : PADDLE_ENABLED
+            ? "Pay by Visa/Mastercard. M-Pesa and Airtel Money are coming back soon."
+            : `Paid plans are launching very soon — we're finishing M-Pesa payment approval. Your ${FREE_SIGNUP_CREDITS} free applications still work in the meantime.`}
+        </Text>
+      </VStack>
 
-        {paymentsLive && (
-          <Grid columns={{ minWidth: 220 }} gap={3}>
-            {Object.values(PLANS).map((p) => (
-              <ClickableCard
-                key={p.id}
-                label={`${p.name}: ${p.blurb} for KES ${p.priceKes}`}
-                onClick={() => buy(p.id)}
-                isDisabled={!!buying || (!MPESA_ENABLED && !paddlePriceIdFor(p.id))}
-                padding={4}
-                variant={p.id === "plus" ? "green" : "default"}
-              >
+      {paymentsLive && (
+        <Grid columns={{ minWidth: 220, repeat: "fit" }} gap={4}>
+          {Object.values(PLANS).map((p) => (
+            <Tile key={p.id} tone={PLAN_TONES[p.id] || "cream"} padding={6}>
+              <VStack gap={4}>
                 <VStack gap={1}>
                   <HStack justify="between" align="center">
                     <Text weight="semibold">{p.name}</Text>
-                    {buying === p.id && <Spinner size="sm" />}
+                    {p.id === "plus" && <Token label="Most popular" size="sm" color="yellow" />}
                   </HStack>
-                  <Text size="xl" weight="bold">KES {p.priceKes}</Text>
-                  {!MPESA_ENABLED && <Text type="supporting" color="secondary">≈ ${toUsd(p.priceKes)}</Text>}
-                  <Text type="supporting" color="secondary">{p.blurb}</Text>
+                  <Heading level={3} type="display-2">KES {p.priceKes}</Heading>
+                  <Text color="secondary">
+                    {p.blurb}{!MPESA_ENABLED ? ` · about $${toUsd(p.priceKes)}` : ""}
+                  </Text>
                 </VStack>
-              </ClickableCard>
+                <Button
+                  label={`Buy ${p.name}`}
+                  variant="primary"
+                  width="100%"
+                  isLoading={buying === p.id}
+                  isDisabled={!!buying || (!MPESA_ENABLED && !paddlePriceIdFor(p.id))}
+                  onClick={() => buy(p.id)}
+                />
+              </VStack>
+            </Tile>
+          ))}
+        </Grid>
+      )}
+
+      {!MPESA_ENABLED && PADDLE_ENABLED && (
+        <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">Only have M-Pesa? Here's how to pay anyway</Text>}>
+          <GlobalPayHelp />
+        </Collapsible>
+      )}
+
+      {DARAJA_ENABLED && (
+        <VStack gap={3}>
+          <Divider label="or pay directly with M-Pesa" />
+          <TextInput label="M-Pesa phone number" placeholder="07XX XXX XXX" value={mpesaPhone} onChange={setMpesaPhone} width={240} />
+          <HStack gap={2} wrap="wrap">
+            {Object.values(PLANS).map((p) => (
+              <Button key={p.id} label={`${p.name} — KES ${p.priceKes}`} isDisabled={mpesaBusy} onClick={() => payWithMpesa(p.id)} />
             ))}
-          </Grid>
-        )}
+          </HStack>
+          {mpesaMsg && <Banner status="success" title={mpesaMsg} />}
+        </VStack>
+      )}
 
-        {!MPESA_ENABLED && PADDLE_ENABLED && (
-          <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">Only have M-Pesa? Here's how to pay anyway</Text>}>
-            <GlobalPayHelp />
-          </Collapsible>
-        )}
+      {err && <Banner status="error" title={err} />}
 
-        {DARAJA_ENABLED && (
-          <VStack gap={3}>
-            <Divider label="or pay directly with M-Pesa" />
-            <TextInput label="M-Pesa phone number" placeholder="07XX XXX XXX" value={mpesaPhone} onChange={setMpesaPhone} width={240} />
-            <HStack gap={2} wrap="wrap">
-              {Object.values(PLANS).map((p) => (
-                <Button key={p.id} label={`${p.name} — KES ${p.priceKes}`} isDisabled={mpesaBusy} onClick={() => payWithMpesa(p.id)} />
-              ))}
-            </HStack>
-            {mpesaMsg && <Banner status="success" title={mpesaMsg} />}
-          </VStack>
-        )}
-
-        {err && <Banner status="error" title={err} />}
-
-        <Divider />
-        <HStack gap={2} align="end">
-          <StackItem size="fill">
-            <TextInput
-              label="Promo code"
-              placeholder="e.g. TIKTOK5"
-              value={promoCode}
-              onChange={(v) => setPromoCode(v.toUpperCase())}
-              status={promoErr ? { type: "error", message: promoErr } : promoMsg ? { type: "success", message: promoMsg } : undefined}
-            />
-          </StackItem>
-          <Button label="Redeem" isLoading={promoBusy} onClick={redeemCode} />
-        </HStack>
-      </VStack>
-    </Card>
+      <HStack gap={2} align="end" maxWidth={440}>
+        <StackItem size="fill">
+          <TextInput
+            label="Promo code"
+            placeholder="e.g. TIKTOK5"
+            value={promoCode}
+            onChange={(v) => setPromoCode(v.toUpperCase())}
+            status={promoErr ? { type: "error", message: promoErr } : promoMsg ? { type: "success", message: promoMsg } : undefined}
+          />
+        </StackItem>
+        <Button label="Redeem" isLoading={promoBusy} onClick={redeemCode} />
+      </HStack>
+  </VStack>
   );
 }

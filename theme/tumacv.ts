@@ -1,7 +1,7 @@
 /**
  * TumaCV "Kijani Pop" theme — every client-facing page (landing, sign-in,
- * the CV builder and result, jobs, pricing, hub, news, support, legal).
- * The dashboard and admin keep their original look (theme/classic.ts).
+ * the CV builder and result, dashboard, jobs, pricing, hub, news, support,
+ * legal). The admin panel keeps its original look (theme/classic.ts).
  *
  * After changing this file, rebuild what the app loads:
  *   npx @astryxdesign/cli theme build theme/tumacv.ts

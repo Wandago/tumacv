@@ -151,13 +151,13 @@ export default function TalentHubCard({ user, profile, latestGeneration }) {
   );
 
   return (
-    <Card padding={5}>
+    <Card padding={6}>
       <VStack gap={4}>
         <HStack gap={3} align="start">
           <Icon icon={UsersIcon} color="accent" size="lg" />
           <StackItem size="fill">
             <VStack gap={1}>
-              <Heading level={3}>Talent Hub</Heading>
+              <Heading level={2} type="display-3">Talent Hub</Heading>
               {!editing && !hubProfile && (
                 <Text color="secondary">
                   Publish a short public profile card — name, title, industry, skills, and a few roles if you like — so

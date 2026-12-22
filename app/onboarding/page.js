@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { VStack, HStack } from "@astryxdesign/core/Stack";
+import { VStack, HStack, StackItem } from "@astryxdesign/core/Stack";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Card } from "@astryxdesign/core/Card";
 import { Grid } from "@astryxdesign/core/Grid";
@@ -14,19 +14,23 @@ import { TextArea } from "@astryxdesign/core/TextArea";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Banner } from "@astryxdesign/core/Banner";
-import { Token } from "@astryxdesign/core/Token";
+import { Icon } from "@astryxdesign/core/Icon";
 import { Center } from "@astryxdesign/core/Center";
 import { Spinner } from "@astryxdesign/core/Spinner";
-import { Divider } from "@astryxdesign/core/Divider";
 import { supabaseBrowser } from "../../lib/supabaseClient";
 import { extractPdfText } from "../../lib/pdfText";
 import { extractImagesToText } from "../../lib/imageExtract";
 import { INDUSTRIES, EXPERIENCE_LEVELS as LEVELS } from "../../lib/gamification";
-import { getSavedProfile, setSavedProfile } from "../../lib/storage";
+import { getSavedProfile, setSavedProfile, hasPendingJob } from "../../lib/storage";
 import { getStoredReferralCode, clearStoredReferralCode } from "../../lib/referral";
 import { normalizeKenyanPhone } from "../../lib/daraja";
 import LinkedInGuide from "../../components/LinkedInGuide";
 import { looksLikeBareLinkedInUrl } from "../../lib/linkedin";
+import Tile from "../../components/brand/Tile";
+import Accent from "../../components/brand/Accent";
+import StepPills from "../../components/brand/StepPills";
+import { CvIllustration, JobSearchIllustration, WaveIllustration } from "../../components/brand/Illustration";
+import { ArrowLeftIcon, ArrowRightIcon } from "../../lib/icons";
 
 const REFERRAL_SOURCES = [
   { id: "whatsapp", label: "WhatsApp", emoji: "💬" },
@@ -40,9 +44,41 @@ const REFERRAL_SOURCES = [
   { id: "other", label: "Other", emoji: "✨" },
 ];
 
+// New accounts answer one thing at a time. Editing later shows everything at
+// once, under the same section titles.
+const STEPS = [
+  {
+    id: "work",
+    tone: "kijani",
+    Illustration: JobSearchIllustration,
+    title: <>What do you <Accent>do?</Accent></>,
+    sub: "Your field and level shape the tips and jobs we show you.",
+    section: "Your work",
+  },
+  {
+    id: "cv",
+    tone: "lime",
+    Illustration: CvIllustration,
+    title: <>Add your CV <Accent>once</Accent></>,
+    sub: "Every application is tailored from it. A LinkedIn PDF, a photo of a printed CV, or pasted text all work.",
+    section: "Your CV",
+  },
+  {
+    id: "contact",
+    tone: "forest",
+    Illustration: WaveIllustration,
+    title: <>Last thing, then <Accent>you're in</Accent></>,
+    sub: "How you found us, and whether you'd like to hear from us.",
+    section: "Staying in touch",
+  },
+];
+
+const wordCount = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+
 export default function Onboarding() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
+  const [step, setStep] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
   const [industry, setIndustry] = useState("");
   const [level, setLevel] = useState("");
@@ -138,15 +174,21 @@ export default function Onboarding() {
     } catch {}
   }
 
-  async function save() {
+  // Where a finished signup lands: back to the job they came with, if they
+  // pasted or picked one before making an account.
+  const next = () => (hasPendingJob() ? "/" : "/dashboard");
+
+  // Saves whatever has been filled in. `skipping` finishes setup early, so an
+  // unfinished phone number is dropped rather than blocking the way out.
+  async function save({ skipping = false } = {}) {
     setErr("");
-    setBusy(true);
     setSaved(false);
-    if (phone.trim() && !normalizeKenyanPhone(phone)) {
+    const cleanPhone = phone.trim() ? normalizeKenyanPhone(phone) : null;
+    if (phone.trim() && !cleanPhone && !skipping) {
       setErr("That doesn't look like a valid Kenyan phone number.");
-      setBusy(false);
       return;
     }
+    setBusy(true);
     try {
       const sb = supabaseBrowser();
       const { data: userData } = await sb.auth.getUser();
@@ -157,7 +199,7 @@ export default function Onboarding() {
           experience_level: level || null,
           profile_text: profileText || null,
           onboarded: true,
-          phone: phone.trim() ? normalizeKenyanPhone(phone) : null,
+          phone: cleanPhone,
           marketing_opt_out: !sendUpdates,
           ...(isEditing ? {} : { referral_source: referral || null }),
         })
@@ -169,7 +211,7 @@ export default function Onboarding() {
         setTimeout(() => setSaved(false), 2500);
       } else {
         await applyReferralIfPending();
-        router.push("/dashboard");
+        router.push(next());
       }
     } catch (e) {
       setErr("Could not save. Try again.");
@@ -178,21 +220,10 @@ export default function Onboarding() {
     }
   }
 
-  async function skipOrCancel() {
-    if (isEditing) {
-      router.push("/dashboard");
-      return;
-    }
-    setBusy(true);
-    try {
-      const sb = supabaseBrowser();
-      const { data: userData } = await sb.auth.getUser();
-      await sb.from("profiles").update({ onboarded: true }).eq("id", userData.user.id);
-      await applyReferralIfPending();
-      router.push("/dashboard");
-    } finally {
-      setBusy(false);
-    }
+  function goTo(i) {
+    setErr("");
+    setStep(i);
+    window.scrollTo({ top: 0 });
   }
 
   if (!ready) {
@@ -203,134 +234,203 @@ export default function Onboarding() {
     );
   }
 
+  const readingFile = pdfBusy || photoBusy;
+  const words = wordCount(profileText);
+
+  const fields = {
+    work: (
+      <VStack gap={6}>
+        <Selector
+          label="Industry"
+          placeholder="Choose your field"
+          hasSearch
+          value={industry}
+          onChange={setIndustry}
+          options={INDUSTRIES.map((i) => ({ value: i, label: i }))}
+        />
+        <VStack gap={2}>
+          <Text weight="medium">Experience</Text>
+          <Grid columns={{ minWidth: 200 }} gap={3}>
+            {LEVELS.map((l) => (
+              <SelectableCard key={l.id} label={l.label} isSelected={level === l.id} onChange={() => setLevel(l.id)} padding={4}>
+                <Text weight="medium">{l.label}</Text>
+              </SelectableCard>
+            ))}
+          </Grid>
+        </VStack>
+      </VStack>
+    ),
+    cv: (
+      <VStack gap={5}>
+        <Grid columns={{ minWidth: 240, repeat: "fit" }} gap={4}>
+          <FileInput
+            label="PDF"
+            description="Your CV, or your LinkedIn profile saved as a PDF."
+            accept="application/pdf"
+            value={null}
+            onChange={(f) => f && handlePdf(Array.isArray(f) ? f[0] : f)}
+            isLoading={pdfBusy}
+            placeholder="Choose a PDF"
+            status={pdfErr ? { type: "error", message: pdfErr } : undefined}
+          />
+          <FileInput
+            label="Photos"
+            description="Up to 4. Usually easiest on an iPhone."
+            accept="image/*"
+            isMultiple
+            maxFiles={4}
+            value={null}
+            onChange={(f) => f && handlePhotos(Array.isArray(f) ? f : [f])}
+            isLoading={photoBusy}
+            placeholder="Choose photos"
+            status={photoErr ? { type: "error", message: photoErr } : undefined}
+          />
+        </Grid>
+        <LinkedInGuide />
+        <TextArea
+          label="Your CV as text"
+          description="Check what we read, fix anything that's off, or paste it here yourself."
+          rows={10}
+          placeholder={"Jane Wanjiku\nNairobi · jane@email.com · +254 7...\n\nSales Assistant, Naivas — 2023 to now\n- Served 100+ customers daily..."}
+          value={profileText}
+          onChange={setProfileText}
+          status={
+            looksLikeBareLinkedInUrl(profileText)
+              ? { type: "error", message: "That's a LinkedIn link, not your profile content — save it as a PDF (steps above) and upload that." }
+              : words >= 20
+              ? { type: "success", message: `${words.toLocaleString()} words. Looks good.` }
+              : undefined
+          }
+        />
+      </VStack>
+    ),
+    contact: (
+      <VStack gap={6}>
+        {!isEditing && (
+          <VStack gap={2}>
+            <Text weight="medium">How did you hear about TumaCV?</Text>
+            <Grid columns={{ minWidth: 160 }} gap={3}>
+              {REFERRAL_SOURCES.map((r) => (
+                <SelectableCard key={r.id} label={r.label} isSelected={referral === r.id} onChange={() => setReferral(r.id)} padding={4}>
+                  <Text weight="medium">{r.emoji} {r.label}</Text>
+                </SelectableCard>
+              ))}
+            </Grid>
+          </VStack>
+        )}
+        <TextInput
+          label="Phone number"
+          isOptional
+          description="Only used for the tips below, if you want them. Never shared."
+          placeholder="07XX XXX XXX"
+          value={phone}
+          onChange={setPhone}
+          width={260}
+        />
+        <CheckboxInput
+          label={`Send me occasional tips, credit reminders and new features by email${phone.trim() ? ", WhatsApp or SMS" : ""}`}
+          description="You can turn this off here any time."
+          value={sendUpdates}
+          onChange={setSendUpdates}
+        />
+      </VStack>
+    ),
+  };
+
+  const feedback = (
+    <>
+      {err && <Banner status="error" title={err} />}
+      {saved && <Banner status="success" title="Saved" />}
+    </>
+  );
+
+  if (isEditing) {
+    return (
+      <Layout
+        height="auto"
+        contentWidth={960}
+        content={
+          <LayoutContent padding={6} isScrollable={false}>
+            <VStack gap={5}>
+              <HStack>
+                <Button label="Back to dashboard" variant="ghost" icon={<Icon icon={ArrowLeftIcon} />} onClick={() => router.push("/dashboard")} />
+              </HStack>
+              <Tile tone="kijani" padding={8}>
+                <HStack gap={6} align="center">
+                  <StackItem size="fill">
+                    <VStack gap={2}>
+                      <Heading level={1} type="display-1">Your <Accent>profile</Accent></Heading>
+                      <Text type="large" color="secondary" textWrap="pretty">New job, new skills, new CV? Update it here and every application from now on uses it.</Text>
+                    </VStack>
+                  </StackItem>
+                  <CvIllustration size={170} hideOnPhones float />
+                </HStack>
+              </Tile>
+              {[STEPS[1], STEPS[0], STEPS[2]].map((s) => (
+                <Card key={s.id} padding={8}>
+                  <VStack gap={5}>
+                    <Heading level={2} type="display-3">{s.section}</Heading>
+                    {fields[s.id]}
+                  </VStack>
+                </Card>
+              ))}
+              {feedback}
+              <HStack justify="end" gap={2}>
+                <Button label="Save changes" variant="primary" size="lg" isLoading={busy} isDisabled={readingFile} onClick={() => save()} />
+              </HStack>
+            </VStack>
+          </LayoutContent>
+        }
+      />
+    );
+  }
+
+  const current = STEPS[step];
+  const isLast = step === STEPS.length - 1;
+
   return (
     <Layout
       height="auto"
-      contentWidth={720}
+      contentWidth={960}
       content={
         <LayoutContent padding={6} isScrollable={false}>
-          <VStack gap={6}>
-            <VStack gap={2}>
-              {!isEditing && (
-                <HStack>
-                  <Token label="Step 2 of 2" size="sm" color="green" />
-                </HStack>
-              )}
-              <Heading level={1}>{isEditing ? "Your profile" : "A little about you"}</Heading>
-              <Text color="secondary">
-                {isEditing
-                  ? "Update this any time — new job, new skills, new CV. Every application you generate uses what's saved here."
-                  : "Optional, and about a minute. It's what lets your first CV already sound like your field instead of generic."}
-              </Text>
-            </VStack>
-
-            <Card padding={6}>
-              <VStack gap={5}>
-                <Selector
-                  label="Industry"
-                  placeholder="Select…"
-                  hasSearch
-                  value={industry}
-                  onChange={setIndustry}
-                  options={INDUSTRIES.map((i) => ({ value: i, label: i }))}
-                />
-
-                <VStack gap={2}>
-                  <Text weight="medium">Experience level</Text>
-                  <Grid columns={{ minWidth: 200 }} gap={2}>
-                    {LEVELS.map((l) => (
-                      <SelectableCard key={l.id} label={l.label} isSelected={level === l.id} onChange={() => setLevel(l.id)} padding={3}>
-                        <Text>{l.label}</Text>
-                      </SelectableCard>
-                    ))}
-                  </Grid>
-                </VStack>
-
-                {!isEditing && (
-                  <VStack gap={2}>
-                    <Text weight="medium">How did you hear about TumaCV?</Text>
-                    <Grid columns={{ minWidth: 150 }} gap={2}>
-                      {REFERRAL_SOURCES.map((r) => (
-                        <SelectableCard key={r.id} label={r.label} isSelected={referral === r.id} onChange={() => setReferral(r.id)} padding={3}>
-                          <Text>{r.emoji} {r.label}</Text>
-                        </SelectableCard>
-                      ))}
-                    </Grid>
+          <VStack gap={5}>
+            <Tile tone={current.tone} padding={8}>
+              <HStack gap={6} align="center">
+                <StackItem size="fill">
+                  <VStack gap={4}>
+                    <StepPills total={STEPS.length} current={step} />
+                    <VStack gap={2}>
+                      <Heading level={1} type="display-1" textWrap="balance">{current.title}</Heading>
+                      <Text type="large" color="secondary" textWrap="pretty">{current.sub}</Text>
+                    </VStack>
                   </VStack>
-                )}
-
-                <Divider />
-
-                <TextInput
-                  label="Phone number"
-                  isOptional
-                  description="Only used if you opt in to WhatsApp/SMS tips below — never shared."
-                  placeholder="07XX XXX XXX"
-                  value={phone}
-                  onChange={setPhone}
-                  width={260}
-                />
-                <CheckboxInput
-                  label={`Send me occasional tips, credit reminders and new features by email${phone.trim() ? ", WhatsApp or SMS" : ""}`}
-                  description="You can turn this off here any time."
-                  value={sendUpdates}
-                  onChange={setSendUpdates}
-                />
-
-                <Divider />
-
-                <VStack gap={3}>
-                  <VStack gap={1}>
-                    <Text weight="medium">Your CV or LinkedIn profile</Text>
-                    <Text type="supporting" color="secondary">
-                      Upload a PDF or photos and we'll read them, or paste the text. On iPhone the photo option is
-                      usually easiest.
-                    </Text>
-                  </VStack>
-                  <Grid columns={{ minWidth: 240 }} gap={3}>
-                    <FileInput
-                      label="PDF"
-                      accept="application/pdf"
-                      value={null}
-                      onChange={(f) => f && handlePdf(Array.isArray(f) ? f[0] : f)}
-                      isLoading={pdfBusy}
-                      placeholder="Choose a PDF"
-                      status={pdfErr ? { type: "error", message: pdfErr } : undefined}
+                </StackItem>
+                <current.Illustration size={190} hideOnPhones float />
+              </HStack>
+            </Tile>
+            <Card padding={8}>
+              <VStack gap={6}>
+                {fields[current.id]}
+                {feedback}
+                <HStack justify="between" align="center" gap={3} wrap="wrap">
+                  {step > 0 ? (
+                    <Button label="Back" variant="ghost" icon={<Icon icon={ArrowLeftIcon} />} isDisabled={busy} onClick={() => goTo(step - 1)} />
+                  ) : (
+                    <Button label="Finish later" variant="ghost" isDisabled={busy} onClick={() => save({ skipping: true })} />
+                  )}
+                  <HStack gap={2}>
+                    {step > 0 && !isLast && <Button label="Finish later" variant="ghost" isDisabled={busy || readingFile} onClick={() => save({ skipping: true })} />}
+                    <Button
+                      label={isLast ? "Finish" : "Continue"}
+                      variant="primary"
+                      size="lg"
+                      endContent={isLast ? undefined : <Icon icon={ArrowRightIcon} />}
+                      isLoading={busy}
+                      isDisabled={readingFile}
+                      onClick={() => (isLast ? save() : goTo(step + 1))}
                     />
-                    <FileInput
-                      label="Photos (up to 4)"
-                      accept="image/*"
-                      isMultiple
-                      maxFiles={4}
-                      value={null}
-                      onChange={(f) => f && handlePhotos(Array.isArray(f) ? f : [f])}
-                      isLoading={photoBusy}
-                      placeholder="Choose photos"
-                      status={photoErr ? { type: "error", message: photoErr } : undefined}
-                    />
-                  </Grid>
-                  <LinkedInGuide />
-                  <TextArea
-                    label="CV text"
-                    isLabelHidden
-                    rows={8}
-                    placeholder="Paste your CV or LinkedIn export text here…"
-                    value={profileText}
-                    onChange={setProfileText}
-                    status={
-                      looksLikeBareLinkedInUrl(profileText)
-                        ? { type: "error", message: "That's a LinkedIn link, not your profile content — save it as a PDF (steps above) and upload that." }
-                        : undefined
-                    }
-                  />
-                </VStack>
-
-                {err && <Banner status="error" title={err} />}
-                {saved && <Banner status="success" title="Saved." />}
-
-                <HStack justify="end" gap={2}>
-                  <Button label={isEditing ? "Cancel" : "Skip for now"} variant="ghost" isDisabled={busy} onClick={skipOrCancel} />
-                  <Button label={isEditing ? "Save changes" : "Save and continue"} variant="primary" isLoading={busy} onClick={save} />
+                  </HStack>
                 </HStack>
               </VStack>
             </Card>

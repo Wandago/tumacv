@@ -21,10 +21,10 @@ import { FREE_MODE } from "../../lib/plans";
 import { generateCvDocx, downloadBlob } from "../../lib/generateDocx";
 import { ArrowLeftIcon, DownloadIcon, PlusIcon, PrinterIcon } from "../../lib/icons";
 
-// A freshly generated application, on the client side: right after the
-// builder, and as the apply kit after "Tailor & apply" on the jobs page.
-// (The dashboard opens saved ones in its own view, components/home/ResultView.js.)
-export default function ResultScreen({ result: generated, template, setTemplate, onBack, backLabel = "Edit inputs", onNew, newLabel = "New application" }) {
+// A tailored application: right after the builder, as the apply kit after
+// "Tailor & apply" on a job, and when a saved one is reopened from the
+// dashboard (`isFresh` false).
+export default function ResultScreen({ result: generated, template, setTemplate, onBack, backLabel = "Edit inputs", onNew, newLabel = "New application", isFresh = true }) {
   // The generated application, plus any suggested additions confirmed since.
   const [result, setResult] = useState(generated);
   const [tab, setTab] = useState("cv");
@@ -76,7 +76,7 @@ export default function ResultScreen({ result: generated, template, setTemplate,
               <GridSpan columns={result.fit ? 1 : "full"}>
                 <ApplyPanel
                   result={result}
-                  isFresh
+                  isFresh={isFresh}
                   onSavePdf={() => {
                     setTab("cv");
                     setTimeout(() => printDocument(cvTitle), 60);
@@ -125,7 +125,7 @@ export default function ResultScreen({ result: generated, template, setTemplate,
             <CvSheet>{doc}</CvSheet>
             <CvSheet.PrintCopy>{doc}</CvSheet.PrintCopy>
 
-            <Tile tone="mint" padding={8} className="no-print">
+            {isFresh && <Tile tone="mint" padding={8} className="no-print">
               <VStack gap={4} hAlign="center">
                 <Text color="secondary" justify="center">
                   Saved to your <Link href="/dashboard">dashboard</Link>
@@ -135,7 +135,7 @@ export default function ResultScreen({ result: generated, template, setTemplate,
                 <Text type="supporting" color="secondary">Know someone else job hunting?</Text>
                 <ShareButtons compact />
               </VStack>
-            </Tile>
+            </Tile>}
           </VStack>
         </LayoutContent>
       }

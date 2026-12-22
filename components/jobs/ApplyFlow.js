@@ -22,7 +22,7 @@ const words = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 
 // Full-page screens of the one-tap apply flow: the progress while tailoring,
 // then the finished application with its apply kit. Null in other phases.
-export function ApplyScreen({ flow, onBack }) {
+export function ApplyScreen({ flow, onBack, backLabel = "Back to jobs" }) {
   const { state } = flow;
   const [template, setTemplate] = useState(state.template || DEFAULT_TEMPLATE);
   if (state.phase === "generating") {
@@ -34,7 +34,7 @@ export function ApplyScreen({ flow, onBack }) {
         result={state.result}
         template={template}
         setTemplate={setTemplate}
-        backLabel="Back to jobs"
+        backLabel={backLabel}
         onBack={onBack}
         onNew={onBack}
         newLabel="Apply to another job"

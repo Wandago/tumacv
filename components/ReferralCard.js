@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Card } from "@astryxdesign/core/Card";
+import Tile from "./brand/Tile";
 import { VStack, HStack, StackItem } from "@astryxdesign/core/Stack";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -37,13 +37,13 @@ export default function ReferralCard({ user }) {
   const message = `Get ${REFERRAL_CREDITS} free bonus applications on TumaCV — tailored CVs + cover letters in minutes:`;
 
   return (
-    <Card padding={5}>
+    <Tile tone="peach" padding={6}>
       <VStack gap={4}>
         <HStack gap={3} align="start">
           <Icon icon={GiftIcon} color="accent" size="lg" />
           <StackItem size="fill">
             <VStack gap={1}>
-              <Heading level={3}>Invite friends, earn applications</Heading>
+              <Heading level={2} type="display-3">Invite friends, earn applications</Heading>
               <Text color="secondary">
                 Each friend who signs up with your link gets {REFERRAL_CREDITS} bonus applications on top of their free
                 ones, and you get {REFERRAL_CREDITS} more too. No limit.
@@ -63,6 +63,6 @@ export default function ReferralCard({ user }) {
             : `${count} friend${count === 1 ? "" : "s"} joined through your link so far.`}
         </Text>
       </VStack>
-    </Card>
+    </Tile>
   );
 }

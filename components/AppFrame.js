@@ -35,10 +35,11 @@ const MODE_CYCLE = { system: "light", light: "dark", dark: "system" };
 const MODE_ICON = { system: MonitorIcon, light: SunIcon, dark: MoonIcon };
 const MODE_LABEL = { system: "Theme: match device", light: "Theme: light", dark: "Theme: dark" };
 
-function ThemeModeButton() {
+function ThemeModeButton({ className }) {
   const { mode, setMode } = useThemeMode();
   return (
     <IconButton
+      className={className}
       label={`${MODE_LABEL[mode]} (tap to change)`}
       tooltip={MODE_LABEL[mode]}
       variant="ghost"
@@ -77,7 +78,7 @@ function useAccount() {
   return { user, profile };
 }
 
-// The dashboard and admin keep their original footer (and theme).
+// The admin panel keeps its original footer (and theme).
 function ClassicFooter() {
   return (
     <VStack as="footer" gap={3} paddingBlock={8} paddingInline={4} hAlign="center" className="no-print">
@@ -172,9 +173,9 @@ export default function AppFrame({ children }) {
   const creditsLabel = FREE_MODE ? "Free" : unlimited ? "Unlimited" : `${profile?.credits ?? "…"} credits`;
   const isActive = (href) => pathname === href || pathname.startsWith(href + "/");
 
-  // The signed-in dashboard and admin stay exactly as they were: original
-  // theme, logo and footer. Everything else is Kijani Pop.
-  const classic = /^\/(dashboard|admin)(\/|$)/.test(pathname);
+  // The admin panel stays exactly as it was: original theme, logo and
+  // footer. Everything else is Kijani Pop.
+  const classic = /^\/admin(\/|$)/.test(pathname);
 
   const topNav = (
     <TopNav
@@ -191,7 +192,8 @@ export default function AppFrame({ children }) {
       }
       endContent={
         <HStack gap={2} align="center">
-          <ThemeModeButton />
+          {/* On phones it's in the footer, to leave room for the menu. */}
+          <ThemeModeButton className={classic ? undefined : "hide-on-phones"} />
           {user ? (
             <>
               <Badge variant={classic && (unlimited || FREE_MODE) ? "success" : "neutral"} label={creditsLabel} />
