@@ -138,7 +138,7 @@ export default function PricingClient() {
                   <Heading level={4} type="display-2">KES 0</Heading>
                   <Text color="secondary">{FREE_SIGNUP_CREDITS} applications to try it properly — no card needed.</Text>
                   <StackItem size="fill" />
-                  <Button label={user ? "Start an application" : "Create a free account"} variant="primary" onClick={() => router.push(user ? "/" : "/login?mode=signup")} width="100%" />
+                  <Button label={user ? "New application" : "Start free"} variant="primary" onClick={() => router.push(user ? "/" : "/login?mode=signup")} width="100%" />
                 </VStack>
               </Tile>
               {Object.values(PLANS).map((p) => (

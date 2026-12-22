@@ -262,7 +262,7 @@ export function WaveIllustration(props) {
   return (
     <Svg {...props}>
       <Ground />
-      <path d="M48 182 v-36 a52 52 0 0 1 104 0 v36 Z" fill={P.purple} />
+      <path d="M48 182 v-36 a52 52 0 0 1 104 0 v36 Z" fill={P.coral} />
       <path d="M100 120 l-14 24 h28 Z" fill={P.paper} />
       <rect x="90" y="96" width="20" height="26" rx="8" fill={P.skin} />
       <circle cx="100" cy="76" r="30" fill={P.skin} />
@@ -270,7 +270,7 @@ export function WaveIllustration(props) {
       <circle cx="90" cy="80" r="3.5" fill={P.ink} />
       <circle cx="112" cy="80" r="3.5" fill={P.ink} />
       <path d="M92 92 q9 8 18 0" fill="none" stroke={P.ink} strokeWidth="4" strokeLinecap="round" />
-      <path d="M150 150 l18 -46" stroke={P.purple} strokeWidth="18" strokeLinecap="round" />
+      <path d="M150 150 l18 -46" stroke={P.coral} strokeWidth="18" strokeLinecap="round" />
       <circle cx="170" cy="98" r="10" fill={P.skin} />
       <rect x="160" y="62" width="22" height="38" rx="5" fill={P.ink} transform="rotate(14 171 81)" />
       <rect x="163" y="66" width="16" height="28" rx="3" fill={P.lime} transform="rotate(14 171 81)" />
