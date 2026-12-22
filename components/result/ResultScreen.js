@@ -15,6 +15,7 @@ import ShareButtons from "../ShareButtons";
 import Tile from "../brand/Tile";
 import ApplyPanel from "./ApplyPanel";
 import FitPanel from "./FitPanel";
+import SuggestionsPanel from "./SuggestionsPanel";
 import { TEMPLATES, resolveTemplate } from "../../lib/templates";
 import { FREE_MODE } from "../../lib/plans";
 import { generateCvDocx, downloadBlob } from "../../lib/generateDocx";
@@ -23,7 +24,9 @@ import { ArrowLeftIcon, DownloadIcon, PlusIcon, PrinterIcon } from "../../lib/ic
 // A freshly generated application, on the client side: right after the
 // builder, and as the apply kit after "Tailor & apply" on the jobs page.
 // (The dashboard opens saved ones in its own view, components/home/ResultView.js.)
-export default function ResultScreen({ result, template, setTemplate, onBack, backLabel = "Edit inputs", onNew, newLabel = "New application" }) {
+export default function ResultScreen({ result: generated, template, setTemplate, onBack, backLabel = "Edit inputs", onNew, newLabel = "New application" }) {
+  // The generated application, plus any suggested additions confirmed since.
+  const [result, setResult] = useState(generated);
   const [tab, setTab] = useState("cv");
   const [copied, setCopied] = useState(false);
   const [docxBusy, setDocxBusy] = useState(false);
@@ -80,8 +83,16 @@ export default function ResultScreen({ result, template, setTemplate, onBack, ba
                   }}
                 />
               </GridSpan>
-              <FitPanel fit={result.fit} />
+              <FitPanel fit={result.fit} hasSuggestions={result.suggestions?.length > 0} />
             </Grid>
+
+            <SuggestionsPanel
+              result={result}
+              onChange={(next) => {
+                setResult((prev) => ({ ...prev, ...next }));
+                setTab("cv");
+              }}
+            />
 
             <HStack justify="between" align="center" wrap="wrap" gap={3} className="no-print">
               <TabList value={tab} onChange={setTab}>

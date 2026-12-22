@@ -18,7 +18,7 @@ const STAGES = [
   { at: 4, label: "Matching your experience to what it asks for" },
   { at: 11, label: "Rewriting your CV for this job" },
   { at: 20, label: "Writing your cover letter" },
-  { at: 30, label: "Checking nothing was invented" },
+  { at: 30, label: "Drafting extra points for you to confirm" },
 ];
 
 export default function GenerationProgress() {

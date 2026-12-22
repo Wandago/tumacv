@@ -9,7 +9,7 @@ import { matchScore } from "../../lib/gamification";
 
 // How well the CV covers the job: the match score as a big number, what
 // matched, and the gaps — which the AI never papers over, so they surface here.
-export default function FitPanel({ fit }) {
+export default function FitPanel({ fit, hasSuggestions = false }) {
   if (!fit) return null;
   const score = matchScore(fit);
   const matched = fit.matched || [];
@@ -42,8 +42,9 @@ export default function FitPanel({ fit }) {
         </HStack>
         {missing.length > 0 && (
           <Text type="supporting" color="secondary">
-            “Missing” items are asked for but aren't in your profile. Have them? Add them and generate again. If not,
-            prepare an answer for the interview — nothing was invented to cover the gap.
+            “Missing” items are asked for but aren't in your profile.{" "}
+            {hasSuggestions ? "Have you done them? Add them below." : "Have them? Add them to your CV and generate again."} If not,
+            prepare an answer for the interview.
           </Text>
         )}
       </VStack>

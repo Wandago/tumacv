@@ -52,7 +52,7 @@ const COMPARISON = [
 const FAQS = [
   {
     q: "Does it make up experience I don't have?",
-    a: "No. TumaCV only reorders, rewords and re-emphasises what you already gave it. If the job asks for something you haven't done, it tells you it's missing rather than inventing it — that's what the match score is for.",
+    a: "Not without asking you. Your CV is written from what you gave us. When the job wants something you didn't mention, TumaCV drafts a point for it and asks if it's true. You edit it and add it, or skip it. Nothing goes in until you say so.",
   },
   {
     q: "Will employers be able to tell I used AI?",
